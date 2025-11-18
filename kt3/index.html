@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #000000;
+            color: #00ff00;
+            font-family: 'Courier New', monospace;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        h1 {
+            color: #00ff00;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+        .controls {
+            margin-bottom: 20px;
+        }
+        .add-form {
+            margin-bottom: 15px;
+        }
+        .add-form input {
+            background-color: #000000;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 8px;
+            font-family: 'Courier New', monospace;
+            margin-right: 10px;
+        }
+        .add-form input::placeholder {
+            color: #00aa00;
+        }
+        .add-form input:focus {
+            outline: none;
+        }
+        .add-form button {
+            background-color: #000000;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 8px 15px;
+            font-family: 'Courier New', monospace;
+            cursor: pointer;
+        }
+        .add-form button:hover {
+            background-color: #00ff00;
+            color: #000000;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1px solid #00ff00;
+        }
+        th, td {
+            padding: 10px;
+            border: 1px solid #00ff00;
+            color: #00ff00;
+        }
+        th {
+            background-color: #001100;
+        }
+        tr:hover {
+            background-color: #001100;
+        }
+        .action {
+            color: #00ff00;
+            cursor: pointer;
+            text-decoration: underline;
+        }
+        .action:hover {
+            color: #00aa00;
+        }
+        .empty-message {
+            text-align: center;
+            color: #00aa00;
+            font-style: italic;
+        }
+        [contenteditable="true"] {
+            background-color: #001100;
+        }
+        [contenteditable="true"]:focus {
+            outline: 1px solid #00ff00;
+        }
+    </style>
+</head>
+<body>
+    <h1>КТ №3. IndexedDB с использованием HTML-таблицы</h1>
+    
+    <div class="controls">
+        <div class="add-form">
+            <input type="text" id="keyInput" placeholder="Ключ">
+            <input type="text" id="valueInput" placeholder="Значение">
+            <button onclick="saveItem()">Добавить</button>
+        </div>
+    </div>
+    
+    <table>
+        <thead>
+            <tr>
+                <th>Ключ</th>
+                <th>Значение</th>
+                <th>Изменить</th>
+                <th>Удалить</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody">
+        </tbody>
+    </table>
+
+    <script>
+        let db;
+        const dbName = "MyDatabase";
+        const dbVersion = 1;
+        const tableName = "myStore";
+
+        const request = indexedDB.open(dbName, dbVersion);
+
+        request.onupgradeneeded = function(event) {
+            db = event.target.result;
+            if (!db.objectStoreNames.contains(tableName)) {
+                db.createObjectStore(tableName, { keyPath: "key" });
+            }
+        };
+
+        request.onsuccess = function(event) {
+            db = event.target.result;
+            updateTable();
+        };
+
+        request.onerror = function(event) {
+            console.error("Ошибка открытия БД:", event.target.error);
+        };
+
+        function updateTable() {
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+
+            if (!db) {
+                return;
+            }
+
+            const transaction = db.transaction([tableName], "readonly");
+            const objectStore = transaction.objectStore(tableName);
+            const request = objectStore.openCursor();
+
+            request.onsuccess = function(event) {
+                const cursor = event.target.result;
+                if (cursor) {
+                    const tr = document.createElement('tr');
+                    
+                    const tdKey = document.createElement('td');
+                    tdKey.textContent = cursor.value.key;
+                    tr.appendChild(tdKey);
+                    
+                    const tdValue = document.createElement('td');
+                    tdValue.textContent = cursor.value.value;
+                    tdValue.contentEditable = true;
+                    tr.appendChild(tdValue);
+                    
+                    const tdEdit = document.createElement('td');
+                    const spanEdit = document.createElement('span');
+                    spanEdit.className = 'action';
+                    spanEdit.textContent = 'Изменить';
+                    spanEdit.onclick = function() {
+                        updateItem(cursor.value.key);
+                    };
+                    tdEdit.appendChild(spanEdit);
+                    tr.appendChild(tdEdit);
+                    
+                    const tdDelete = document.createElement('td');
+                    const spanDelete = document.createElement('span');
+                    spanDelete.className = 'action';
+                    spanDelete.textContent = 'Удалить';
+                    spanDelete.onclick = function() {
+                        deleteItem(cursor.value.key);
+                    };
+                    tdDelete.appendChild(spanDelete);
+                    tr.appendChild(tdDelete);
+                    
+                    tbody.appendChild(tr);
+                    
+                    cursor.continue();
+                } else {
+                    if (tbody.children.length === 0) {
+                        const tr = document.createElement('tr');
+                        const td = document.createElement('td');
+                        td.colSpan = 4;
+                        td.className = 'empty-message';
+                        td.textContent = 'База данных пуста';
+                        tr.appendChild(td);
+                        tbody.appendChild(tr);
+                    }
+                }
+            };
+
+            request.onerror = function(event) {
+                console.error("Ошибка чтения данных:", event.target.error);
+            };
+        }
+
+        function saveItem() {
+            const key = document.getElementById('keyInput').value.trim();
+            const value = document.getElementById('valueInput').value.trim();
+            
+            if (!key || !value) {
+                alert('Пожалуйста, заполните оба поля');
+                return;
+            }
+
+            if (!db) {
+                alert('База данных не открыта');
+                return;
+            }
+
+            const transaction = db.transaction([tableName], "readwrite");
+            const objectStore = transaction.objectStore(tableName);
+            const request = objectStore.add({ key: key, value: value });
+
+            request.onsuccess = function() {
+                document.getElementById('keyInput').value = '';
+                document.getElementById('valueInput').value = '';
+                updateTable();
+                alert('Запись успешно добавлена');
+            };
+
+            request.onerror = function(event) {
+                console.error("Ошибка добавления:", event.target.error);
+                alert('Ошибка при добавлении записи');
+            };
+        }
+
+        function updateItem(key) {
+            if (!db) {
+                alert('База данных не открыта');
+                return;
+            }
+
+            const rows = document.querySelectorAll('#tableBody tr');
+            let newValue = '';
+            for (let i = 0; i < rows.length; i++) {
+                const keyCell = rows[i].querySelector('td:first-child');
+                if (keyCell && keyCell.textContent.trim() === key) {
+                    const valueCell = rows[i].querySelector('td:nth-child(2)');
+                    newValue = valueCell.textContent.trim();
+                    break;
+                }
+            }
+
+            if (!newValue) {
+                alert('Значение не может быть пустым');
+                updateTable();
+                return;
+            }
+
+            const transaction = db.transaction([tableName], "readwrite");
+            const objectStore = transaction.objectStore(tableName);
+            const request = objectStore.put({ key: key, value: newValue });
+
+            request.onsuccess = function() {
+                updateTable();
+                alert('Запись успешно изменена');
+            };
+
+            request.onerror = function(event) {
+                console.error("Ошибка обновления:", event.target.error);
+                alert('Ошибка при изменении записи');
+            };
+        }
+
+        function deleteItem(key) {
+            if (!db) {
+                alert('База данных не открыта');
+                return;
+            }
+
+            const transaction = db.transaction([tableName], "readwrite");
+            const objectStore = transaction.objectStore(tableName);
+            const request = objectStore.delete(key);
+
+            request.onsuccess = function() {
+                updateTable();
+                alert('Запись успешно удалена');
+            };
+
+            request.onerror = function(event) {
+                console.error("Ошибка удаления:", event.target.error);
+                alert('Ошибка при удалении записи');
+            };
+        }
+    </script>
+</body>
+</html>
+

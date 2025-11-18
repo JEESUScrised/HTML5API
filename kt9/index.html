@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #000000;
+            color: #00ff00;
+            font-family: 'Courier New', monospace;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        h1 {
+            color: #00ff00;
+            margin-bottom: 20px;
+            font-size: 24px;
+            text-align: center;
+        }
+        .section {
+            margin-bottom: 30px;
+            border: 1px solid #00ff00;
+            padding: 15px;
+        }
+        .section h2 {
+            color: #00ff00;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+        button {
+            background-color: #000000;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 8px 15px;
+            font-family: 'Courier New', monospace;
+            cursor: pointer;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        button:hover {
+            background-color: #00ff00;
+            color: #000000;
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        input[type="file"] {
+            margin-bottom: 10px;
+            color: #00ff00;
+        }
+        .drop-zone {
+            border: 2px dashed #00ff00;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 20px;
+            background-color: #001100;
+            cursor: pointer;
+        }
+        .drop-zone.drag-over {
+            background-color: #002200;
+            border-color: #00aa00;
+        }
+        .files-display {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .file-item {
+            border: 1px solid #00ff00;
+            padding: 10px;
+            background-color: #001100;
+            max-width: 300px;
+        }
+        .file-item img {
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin-bottom: 10px;
+        }
+        .file-item pre {
+            background-color: #000000;
+            padding: 10px;
+            overflow-x: auto;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .coordinates {
+            margin: 15px 0;
+            padding: 10px;
+            border: 1px solid #00ff00;
+            background-color: #001100;
+        }
+        .coordinates p {
+            margin: 5px 0;
+        }
+        .camera-section {
+            margin-top: 20px;
+        }
+        video {
+            width: 100%;
+            max-width: 640px;
+            border: 1px solid #00ff00;
+            background-color: #000000;
+            display: block;
+            margin: 10px 0;
+        }
+        canvas {
+            display: none;
+        }
+        .captured-photo {
+            max-width: 640px;
+            border: 1px solid #00ff00;
+            margin-top: 10px;
+        }
+        .message {
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid;
+        }
+        .message.success {
+            color: #00aa00;
+            border-color: #00aa00;
+            background-color: #001100;
+        }
+        .message.error {
+            color: #ff0000;
+            border-color: #ff0000;
+            background-color: #110000;
+        }
+    </style>
+</head>
+<body>
+    <h1>КТ №9. Управление устройствами</h1>
+
+    <div class="section">
+        <h2>1. FileReader API - Загрузка файлов</h2>
+        <input type="file" id="fileInput" multiple accept="image/*,text/*">
+        <button onclick="document.getElementById('fileInput').click()">Выбрать файлы</button>
+        <div id="fileMessages"></div>
+        <div id="filesDisplay" class="files-display"></div>
+    </div>
+
+    <div class="section">
+        <h2>2. Drag and Drop API - Перетаскивание файлов</h2>
+        <div class="drop-zone" id="dropZone">
+            <p>Перетащите файлы сюда</p>
+            <p style="font-size: 12px; color: #00aa00;">(Drag and Drop)</p>
+        </div>
+        <div id="dropMessages"></div>
+        <div id="dropFilesDisplay" class="files-display"></div>
+    </div>
+
+    <div class="section">
+        <h2>3. Geolocation API - Определение местоположения</h2>
+        <button onclick="getLocation()">Получить местоположение</button>
+        <div id="locationMessages"></div>
+        <div id="coordinates" class="coordinates" style="display: none;">
+            <p><strong>Широта:</strong> <span id="latitude"></span></p>
+            <p><strong>Долгота:</strong> <span id="longitude"></span></p>
+            <p><strong>Точность:</strong> <span id="accuracy"></span> метров</p>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>4. Media Devices API - Веб-камера</h2>
+        <button onclick="startCamera()">Включить камеру</button>
+        <button onclick="stopCamera()">Выключить камеру</button>
+        <button onclick="capturePhoto()">Сделать фото</button>
+        <div id="cameraMessages"></div>
+        <div class="camera-section">
+            <video id="video" autoplay></video>
+            <canvas id="canvas"></canvas>
+            <img id="capturedPhoto" class="captured-photo" style="display: none;">
+        </div>
+    </div>
+
+    <script>
+        let stream = null;
+
+        const fileInput = document.getElementById('fileInput');
+        const dropZone = document.getElementById('dropZone');
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const capturedPhoto = document.getElementById('capturedPhoto');
+
+        fileInput.addEventListener('change', handleFileInput);
+
+        dropZone.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('drag-over');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            handleFiles(e.dataTransfer.files, 'dropFilesDisplay', 'dropMessages');
+        });
+
+        function handleFileInput(e) {
+            handleFiles(e.target.files, 'filesDisplay', 'fileMessages');
+        }
+
+        function handleFiles(fileList, displayId, messagesId) {
+            const display = document.getElementById(displayId);
+            const messages = document.getElementById(messagesId);
+            
+            if (fileList.length === 0) {
+                return;
+            }
+
+            Array.from(fileList).forEach(file => {
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    const fileItem = document.createElement('div');
+                    fileItem.className = 'file-item';
+                    
+                    if (file.type.startsWith('image/')) {
+                        fileItem.innerHTML = `
+                            <p><strong>${file.name}</strong></p>
+                            <p>Тип: ${file.type}</p>
+                            <p>Размер: ${(file.size / 1024).toFixed(2)} KB</p>
+                            <img src="${e.target.result}" alt="${file.name}">
+                        `;
+                    } else if (file.type.startsWith('text/')) {
+                        const text = e.target.result;
+                        fileItem.innerHTML = `
+                            <p><strong>${file.name}</strong></p>
+                            <p>Тип: ${file.type}</p>
+                            <p>Размер: ${(file.size / 1024).toFixed(2)} KB</p>
+                            <pre>${text.substring(0, 500)}${text.length > 500 ? '...' : ''}</pre>
+                        `;
+                    } else {
+                        fileItem.innerHTML = `
+                            <p><strong>${file.name}</strong></p>
+                            <p>Тип: ${file.type}</p>
+                            <p>Размер: ${(file.size / 1024).toFixed(2)} KB</p>
+                            <p>Файл загружен, но предпросмотр недоступен для этого типа</p>
+                        `;
+                    }
+                    
+                    display.appendChild(fileItem);
+                    showMessage(messages, `Файл "${file.name}" успешно загружен`, 'success');
+                };
+                
+                reader.onerror = function() {
+                    showMessage(messages, `Ошибка чтения файла: ${file.name}`, 'error');
+                };
+                
+                if (file.type.startsWith('image/')) {
+                    reader.readAsDataURL(file);
+                } else if (file.type.startsWith('text/')) {
+                    reader.readAsText(file);
+                } else {
+                    reader.readAsDataURL(file);
+                }
+            });
+        }
+
+        function getLocation() {
+            const messages = document.getElementById('locationMessages');
+            const coordinatesDiv = document.getElementById('coordinates');
+            
+            if (!navigator.geolocation) {
+                showMessage(messages, 'Геолокация не поддерживается вашим браузером', 'error');
+                return;
+            }
+
+            showMessage(messages, 'Определение местоположения...', 'success');
+            coordinatesDiv.style.display = 'none';
+
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    document.getElementById('latitude').textContent = position.coords.latitude;
+                    document.getElementById('longitude').textContent = position.coords.longitude;
+                    document.getElementById('accuracy').textContent = Math.round(position.coords.accuracy);
+                    coordinatesDiv.style.display = 'block';
+                    showMessage(messages, 'Местоположение успешно получено', 'success');
+                },
+                function(error) {
+                    let errorMessage = 'Ошибка получения местоположения: ';
+                    switch(error.code) {
+                        case error.PERMISSION_DENIED:
+                            errorMessage += 'Пользователь отклонил запрос на геолокацию';
+                            break;
+                        case error.POSITION_UNAVAILABLE:
+                            errorMessage += 'Информация о местоположении недоступна';
+                            break;
+                        case error.TIMEOUT:
+                            errorMessage += 'Время ожидания запроса истекло';
+                            break;
+                        default:
+                            errorMessage += 'Неизвестная ошибка';
+                            break;
+                    }
+                    showMessage(messages, errorMessage, 'error');
+                }
+            );
+        }
+
+        async function startCamera() {
+            const messages = document.getElementById('cameraMessages');
+            
+            if (stream) {
+                showMessage(messages, 'Камера уже включена', 'error');
+                return;
+            }
+
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                video.srcObject = stream;
+                showMessage(messages, 'Камера успешно включена', 'success');
+            } catch (error) {
+                let errorMessage = 'Ошибка доступа к камере: ';
+                if (error.name === 'NotAllowedError') {
+                    errorMessage += 'Разрешение на доступ к камере отклонено';
+                } else if (error.name === 'NotFoundError') {
+                    errorMessage += 'Камера не найдена';
+                } else if (error.name === 'NotReadableError') {
+                    errorMessage += 'Камера уже используется другим приложением';
+                } else {
+                    errorMessage += error.message;
+                }
+                showMessage(messages, errorMessage, 'error');
+            }
+        }
+
+        function stopCamera() {
+            const messages = document.getElementById('cameraMessages');
+            
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+                stream = null;
+                video.srcObject = null;
+                showMessage(messages, 'Камера выключена', 'success');
+            } else {
+                showMessage(messages, 'Камера не была включена', 'error');
+            }
+        }
+
+        function capturePhoto() {
+            const messages = document.getElementById('cameraMessages');
+            
+            if (!stream) {
+                showMessage(messages, 'Сначала включите камеру', 'error');
+                return;
+            }
+
+            try {
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(video, 0, 0);
+                
+                capturedPhoto.src = canvas.toDataURL('image/png');
+                capturedPhoto.style.display = 'block';
+                showMessage(messages, 'Фотография успешно сделана', 'success');
+            } catch (error) {
+                showMessage(messages, `Ошибка при создании фотографии: ${error.message}`, 'error');
+            }
+        }
+
+        function showMessage(container, message, type) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+            messageDiv.textContent = message;
+            container.innerHTML = '';
+            container.appendChild(messageDiv);
+            
+            setTimeout(() => {
+                messageDiv.remove();
+            }, 5000);
+        }
+
+        window.onbeforeunload = function() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+        };
+    </script>
+</body>
+</html>
+

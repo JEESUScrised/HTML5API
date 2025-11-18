@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #000000;
+            color: #00ff00;
+            font-family: 'Courier New', monospace;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        h1 {
+            color: #00ff00;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+        .section {
+            margin-bottom: 30px;
+            border: 1px solid #00ff00;
+            padding: 15px;
+        }
+        .section h2 {
+            color: #00ff00;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+        button {
+            background-color: #000000;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 8px 15px;
+            font-family: 'Courier New', monospace;
+            cursor: pointer;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        button:hover {
+            background-color: #00ff00;
+            color: #000000;
+        }
+        input[type="file"] {
+            margin-bottom: 10px;
+            color: #00ff00;
+        }
+        .drop-zone {
+            border: 2px dashed #00ff00;
+            padding: 40px;
+            text-align: center;
+            margin-bottom: 20px;
+            background-color: #001100;
+            cursor: pointer;
+        }
+        .drop-zone.drag-over {
+            background-color: #002200;
+            border-color: #00aa00;
+        }
+        .file-input-section {
+            margin-bottom: 20px;
+        }
+        .filters {
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #00ff00;
+            background-color: #001100;
+        }
+        .filters label {
+            display: block;
+            margin-bottom: 10px;
+        }
+        .filters input, .filters select {
+            background-color: #000000;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 5px;
+            font-family: 'Courier New', monospace;
+            margin-left: 10px;
+        }
+        .files-list {
+            margin-top: 20px;
+        }
+        .file-item {
+            border: 1px solid #00ff00;
+            padding: 15px;
+            margin-bottom: 10px;
+            background-color: #001100;
+        }
+        .file-item p {
+            margin: 5px 0;
+        }
+        .file-item button {
+            margin-top: 10px;
+        }
+        .error {
+            color: #ff0000;
+            margin: 10px 0;
+        }
+        .success {
+            color: #00aa00;
+        }
+        .file-info {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+    </style>
+</head>
+<body>
+    <h1>КТ № 7. FileReader API</h1>
+
+    <div class="section">
+        <h2>1. Загрузка файлов</h2>
+        <div class="drop-zone" id="dropZone">
+            <p>Перетащите файлы сюда или нажмите для выбора</p>
+            <p style="font-size: 12px; color: #00aa00;">(Drag and Drop)</p>
+        </div>
+        <div class="file-input-section">
+            <input type="file" id="fileInput" multiple>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>2. Фильтрация файлов</h2>
+        <div class="filters">
+            <label>
+                Тип файла:
+                <select id="typeFilter">
+                    <option value="">Все типы</option>
+                    <option value="image">Изображения</option>
+                    <option value="text">Текст</option>
+                    <option value="application">Приложения</option>
+                    <option value="audio">Аудио</option>
+                    <option value="video">Видео</option>
+                </select>
+            </label>
+            <label>
+                Минимальный размер (байт):
+                <input type="number" id="minSizeFilter" min="0" value="0">
+            </label>
+            <label>
+                Максимальный размер (байт):
+                <input type="number" id="maxSizeFilter" min="0" value="" placeholder="Без ограничений">
+            </label>
+            <button onclick="applyFilters()">Применить фильтры</button>
+            <button onclick="clearFilters()">Сбросить фильтры</button>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>3. Список файлов</h2>
+        <button onclick="clearAllFiles()">Очистить все файлы</button>
+        <button onclick="loadFromStorage()">Загрузить из LocalStorage</button>
+        <div id="filesList" class="files-list"></div>
+    </div>
+
+    <script>
+        let files = [];
+        const STORAGE_KEY = 'fileStorage';
+
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+
+        dropZone.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('drag-over');
+        });
+
+        dropZone.addEventListener('dragleave', () => {
+            dropZone.classList.remove('drag-over');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('drag-over');
+            const droppedFiles = e.dataTransfer.files;
+            handleFiles(droppedFiles);
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+        });
+
+        function handleFiles(fileList) {
+            Array.from(fileList).forEach(file => {
+                const reader = new FileReader();
+                
+                reader.onload = function(e) {
+                    const fileData = {
+                        id: Date.now() + Math.random(),
+                        name: file.name,
+                        type: file.type || 'unknown',
+                        size: file.size,
+                        data: e.target.result,
+                        lastModified: file.lastModified
+                    };
+                    
+                    files.push(fileData);
+                    saveToStorage();
+                    displayFiles();
+                };
+                
+                reader.onerror = function() {
+                    alert(`Ошибка чтения файла: ${file.name}`);
+                };
+                
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function saveToStorage() {
+            try {
+                const filesJson = JSON.stringify(files);
+                localStorage.setItem(STORAGE_KEY, filesJson);
+            } catch (e) {
+                if (e.name === 'QuotaExceededError') {
+                    alert('LocalStorage переполнен! Невозможно сохранить файлы.');
+                } else {
+                    alert(`Ошибка сохранения: ${e.message}`);
+                }
+            }
+        }
+
+        function loadFromStorage(showAlert = true) {
+            try {
+                const stored = localStorage.getItem(STORAGE_KEY);
+                if (stored) {
+                    files = JSON.parse(stored);
+                    displayFiles();
+                    if (showAlert) {
+                        alert(`Загружено ${files.length} файлов из LocalStorage`);
+                    }
+                } else {
+                    if (showAlert) {
+                        alert('В LocalStorage нет сохраненных файлов');
+                    }
+                }
+            } catch (e) {
+                if (showAlert) {
+                    alert(`Ошибка загрузки: ${e.message}`);
+                }
+            }
+        }
+
+        function displayFiles(filteredFiles = null) {
+            const filesToDisplay = filteredFiles || files;
+            const filesList = document.getElementById('filesList');
+            filesList.innerHTML = '';
+
+            if (filesToDisplay.length === 0) {
+                filesList.innerHTML = '<p class="error">Файлы не найдены</p>';
+                return;
+            }
+
+            filesToDisplay.forEach((file) => {
+                const div = document.createElement('div');
+                div.className = 'file-item';
+                
+                const sizeInKB = (file.size / 1024).toFixed(2);
+                const sizeInMB = (file.size / (1024 * 1024)).toFixed(2);
+                const sizeText = file.size < 1024 
+                    ? `${file.size} байт` 
+                    : file.size < 1024 * 1024 
+                        ? `${sizeInKB} KB` 
+                        : `${sizeInMB} MB`;
+                
+                const date = new Date(file.lastModified).toLocaleString();
+                
+                div.innerHTML = `
+                    <div class="file-info">
+                        <p><strong>Название:</strong> ${file.name}</p>
+                        <p><strong>Тип:</strong> ${file.type || 'unknown'}</p>
+                        <p><strong>Размер:</strong> ${sizeText}</p>
+                        <p><strong>Дата изменения:</strong> ${date}</p>
+                    </div>
+                    <button onclick="deleteFile('${file.id}')">Удалить</button>
+                    <button onclick="downloadFile('${file.id}')">Скачать</button>
+                `;
+                
+                filesList.appendChild(div);
+            });
+        }
+
+        function deleteFile(fileId) {
+            if (confirm('Удалить этот файл?')) {
+                files = files.filter(file => file.id !== fileId);
+                saveToStorage();
+                displayFiles();
+            }
+        }
+
+        function downloadFile(fileId) {
+            const file = files.find(f => f.id === fileId);
+            if (file) {
+                const link = document.createElement('a');
+                link.download = file.name;
+                link.href = file.data;
+                link.click();
+            }
+        }
+
+        function applyFilters() {
+            const typeFilter = document.getElementById('typeFilter').value;
+            const minSize = parseInt(document.getElementById('minSizeFilter').value) || 0;
+            const maxSizeInput = document.getElementById('maxSizeFilter').value;
+            const maxSize = maxSizeInput ? parseInt(maxSizeInput) : Infinity;
+
+            let filtered = files.filter(file => {
+                const sizeMatch = file.size >= minSize && file.size <= maxSize;
+                
+                if (!sizeMatch) return false;
+                
+                if (!typeFilter) return true;
+                
+                const fileType = file.type.toLowerCase();
+                switch(typeFilter) {
+                    case 'image':
+                        return fileType.startsWith('image/');
+                    case 'text':
+                        return fileType.startsWith('text/');
+                    case 'application':
+                        return fileType.startsWith('application/');
+                    case 'audio':
+                        return fileType.startsWith('audio/');
+                    case 'video':
+                        return fileType.startsWith('video/');
+                    default:
+                        return true;
+                }
+            });
+
+            displayFiles(filtered);
+        }
+
+        function clearFilters() {
+            document.getElementById('typeFilter').value = '';
+            document.getElementById('minSizeFilter').value = 0;
+            document.getElementById('maxSizeFilter').value = '';
+            displayFiles();
+        }
+
+        function clearAllFiles() {
+            if (confirm('Удалить все файлы из хранилища?')) {
+                files = [];
+                localStorage.removeItem(STORAGE_KEY);
+                displayFiles();
+            }
+        }
+
+        window.onload = function() {
+            loadFromStorage(false);
+        };
+    </script>
+</body>
+</html>
+

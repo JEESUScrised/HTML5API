@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #000000;
+            color: #00ff00;
+            font-family: 'Courier New', monospace;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        h1 {
+            color: #00ff00;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+        .controls {
+            margin-bottom: 20px;
+        }
+        .storage-selector {
+            margin-bottom: 15px;
+        }
+        .storage-selector label {
+            color: #00ff00;
+            margin-right: 15px;
+            cursor: pointer;
+        }
+        .storage-selector input[type="radio"] {
+            margin-right: 5px;
+            cursor: pointer;
+        }
+        .add-form {
+            margin-bottom: 15px;
+        }
+        .add-form input {
+            background-color: #000000;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 8px;
+            font-family: 'Courier New', monospace;
+            margin-right: 10px;
+        }
+        .add-form input::placeholder {
+            color: #00aa00;
+        }
+        .add-form input:focus {
+            outline: none;
+        }
+        .add-form button, .clear-btn {
+            background-color: #000000;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 8px 15px;
+            font-family: 'Courier New', monospace;
+            cursor: pointer;
+        }
+        .add-form button:hover, .clear-btn:hover {
+            background-color: #00ff00;
+            color: #000000;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            border: 1px solid #00ff00;
+        }
+        th, td {
+            padding: 10px;
+            border: 1px solid #00ff00;
+            color: #00ff00;
+        }
+        th {
+            background-color: #001100;
+        }
+        tr:hover {
+            background-color: #001100;
+        }
+        .delete-btn {
+            color: #00ff00;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 18px;
+        }
+        .empty-message {
+            text-align: center;
+            color: #00aa00;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body onload="updateTable()">
+    <h1>КТ №2. WebStorage с использованием HTML-таблицы</h1>
+    
+    <div class="controls">
+        <div class="storage-selector">
+            <label>
+                <input type="radio" name="storage" value="localStorage" checked onchange="getStorage()">
+                localStorage
+            </label>
+            <label>
+                <input type="radio" name="storage" value="sessionStorage" onchange="getStorage()">
+                sessionStorage
+            </label>
+        </div>
+        
+        <div class="add-form">
+            <input type="text" id="keyInput" placeholder="Ключ">
+            <input type="text" id="valueInput" placeholder="Значение">
+            <button onclick="saveItem()">Добавить</button>
+        </div>
+        
+        <button class="clear-btn" onclick="clearStorage()">Очистить хранилище</button>
+    </div>
+    
+    <table>
+        <thead>
+            <tr>
+                <th>Ключ</th>
+                <th>Значение</th>
+                <th>Удалить</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody">
+        </tbody>
+    </table>
+
+    <script>
+        let currentStorage;
+
+        function getStorage() {
+            const selectedStorage = document.querySelector('input[name="storage"]:checked').value;
+            
+            if (selectedStorage === 'localStorage') {
+                currentStorage = localStorage;
+            } else {
+                currentStorage = sessionStorage;
+            }
+            
+            updateTable();
+        }
+
+        function updateTable() {
+            const tbody = document.getElementById('tableBody');
+            
+            tbody.innerHTML = '';
+            
+            if (!currentStorage) {
+                getStorage();
+                return;
+            }
+            
+            const keys = [];
+            for (let i = 0; i < currentStorage.length; i++) {
+                keys.push(currentStorage.key(i));
+            }
+            
+            if (keys.length === 0) {
+                const tr = document.createElement('tr');
+                const td = document.createElement('td');
+                td.colSpan = 3;
+                td.className = 'empty-message';
+                td.textContent = 'Хранилище пусто';
+                tr.appendChild(td);
+                tbody.appendChild(tr);
+            } else {
+                for (let i = 0; i < keys.length; i++) {
+                    const key = keys[i];
+                    const value = currentStorage.getItem(key);
+                    
+                    const tr = document.createElement('tr');
+                    
+                    const tdKey = document.createElement('td');
+                    tdKey.textContent = key;
+                    tr.appendChild(tdKey);
+                    
+                    const tdValue = document.createElement('td');
+                    tdValue.textContent = value;
+                    tr.appendChild(tdValue);
+                    
+                    const tdDelete = document.createElement('td');
+                    const span = document.createElement('span');
+                    span.textContent = 'X';
+                    span.className = 'delete-btn';
+                    span.onclick = function() {
+                        deleteItem(key);
+                    };
+                    tdDelete.appendChild(span);
+                    tr.appendChild(tdDelete);
+                    
+                    tbody.appendChild(tr);
+                }
+            }
+        }
+
+        function deleteItem(key) {
+            if (currentStorage) {
+                currentStorage.removeItem(key);
+                updateTable();
+            }
+        }
+
+        function saveItem() {
+            const key = document.getElementById('keyInput').value.trim();
+            const value = document.getElementById('valueInput').value.trim();
+            
+            if (!key || !value) {
+                alert('Пожалуйста, заполните оба поля');
+                return;
+            }
+            
+            if (!currentStorage) {
+                getStorage();
+            }
+            
+            currentStorage.setItem(key, value);
+            
+            document.getElementById('keyInput').value = '';
+            document.getElementById('valueInput').value = '';
+            
+            updateTable();
+        }
+
+        function clearStorage() {
+            const confirmMessage = "Вы уверены, что хотите полностью очистить локальное хранилище?";
+            const userConfirm = confirm(confirmMessage);
+            
+            if (userConfirm) {
+                if (currentStorage) {
+                    currentStorage.clear();
+                    updateTable();
+                }
+            }
+        }
+
+        window.onload = function() {
+            getStorage();
+        };
+    </script>
+</body>
+</html>
+

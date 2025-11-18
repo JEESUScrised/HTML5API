@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #000000;
+            color: #00ff00;
+            font-family: 'Courier New', monospace;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        h1 {
+            color: #00ff00;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+        .section {
+            margin-bottom: 30px;
+            border: 1px solid #00ff00;
+            padding: 15px;
+        }
+        .section h2 {
+            color: #00ff00;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+        button {
+            background-color: #000000;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 8px 15px;
+            font-family: 'Courier New', monospace;
+            cursor: pointer;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        button:hover {
+            background-color: #00ff00;
+            color: #000000;
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        select, input[type="text"] {
+            background-color: #000000;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 8px;
+            font-family: 'Courier New', monospace;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        select:focus, input[type="text"]:focus {
+            outline: none;
+        }
+        .data-container {
+            margin-top: 15px;
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid #00ff00;
+            padding: 10px;
+            background-color: #001100;
+        }
+        .data-item {
+            border: 1px solid #00ff00;
+            padding: 10px;
+            margin-bottom: 10px;
+            background-color: #000000;
+        }
+        .data-item p {
+            margin: 5px 0;
+        }
+        .error {
+            color: #ff0000;
+            margin: 10px 0;
+        }
+        .success {
+            color: #00ff00;
+        }
+        .status {
+            margin: 10px 0;
+            padding: 5px;
+            border: 1px solid #00ff00;
+        }
+        .chat-container {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #00ff00;
+            padding: 10px;
+            margin-bottom: 10px;
+            background-color: #001100;
+        }
+        .chat-message {
+            margin-bottom: 5px;
+            padding: 5px;
+            border-left: 2px solid #00ff00;
+            padding-left: 10px;
+        }
+        .sse-update {
+            margin-bottom: 5px;
+            padding: 5px;
+            border: 1px solid #00ff00;
+            background-color: #001100;
+        }
+    </style>
+</head>
+<body>
+    <h1>КТ №6. AJAX и Fetch API, WebSockets, Server-Sent Events</h1>
+
+    <div class="section">
+        <h2>1. Fake API (JSONPlaceholder) и Fetch API</h2>
+        <div>
+            <select id="apiEndpoint">
+                <option value="users">Пользователи</option>
+                <option value="posts">Посты</option>
+                <option value="comments">Комментарии</option>
+                <option value="albums">Альбомы</option>
+            </select>
+            <button onclick="loadData()">Загрузить данные</button>
+            <button onclick="loadSpecificData()">Загрузить конкретный элемент</button>
+            <input type="text" id="itemId" placeholder="ID (1-100)" style="width: 150px;">
+        </div>
+        <div id="apiStatus" class="status"></div>
+        <div id="apiData" class="data-container"></div>
+    </div>
+
+    <div class="section">
+        <h2>2. WebSockets - Чат</h2>
+        <div>
+            <input type="text" id="wsUrl" placeholder="WebSocket URL" value="wss://echo.websocket.org" style="width: 300px;">
+            <button onclick="connectWebSocket()">Подключиться</button>
+            <button onclick="disconnectWebSocket()">Отключиться</button>
+        </div>
+        <div id="wsStatus" class="status">Не подключено</div>
+        <div id="chatMessages" class="chat-container"></div>
+        <div>
+            <input type="text" id="chatMessage" placeholder="Введите сообщение" style="width: 300px;">
+            <button onclick="sendMessage()">Отправить</button>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>3. Server-Sent Events</h2>
+        <div>
+            <button onclick="connectSSE()">Подключиться к SSE</button>
+            <button onclick="disconnectSSE()">Отключиться</button>
+        </div>
+        <div id="sseStatus" class="status">Не подключено</div>
+        <div id="sseUpdates" class="data-container"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'https://jsonplaceholder.typicode.com';
+        let ws = null;
+        let eventSource = null;
+        let sseUpdateCounter = 0;
+        let sseSimulationInterval = null;
+
+        async function loadData() {
+            const endpoint = document.getElementById('apiEndpoint').value;
+            const statusDiv = document.getElementById('apiStatus');
+            const dataDiv = document.getElementById('apiData');
+            
+            statusDiv.textContent = 'Загрузка...';
+            statusDiv.className = 'status';
+            dataDiv.innerHTML = '';
+
+            try {
+                const response = await fetch(`${API_BASE}/${endpoint}`);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                statusDiv.textContent = `Успешно загружено: ${data.length} элементов`;
+                statusDiv.className = 'status success';
+                
+                dataDiv.innerHTML = '';
+                data.slice(0, 10).forEach((item, index) => {
+                    const div = document.createElement('div');
+                    div.className = 'data-item';
+                    
+                    let content = `<p><strong>Элемент ${index + 1}:</strong></p>`;
+                    if (item.name) content += `<p>Имя: ${item.name}</p>`;
+                    if (item.username) content += `<p>Username: ${item.username}</p>`;
+                    if (item.email) content += `<p>Email: ${item.email}</p>`;
+                    if (item.title) content += `<p>Заголовок: ${item.title}</p>`;
+                    if (item.body) content += `<p>Содержание: ${item.body.substring(0, 100)}...</p>`;
+                    if (item.id) content += `<p>ID: ${item.id}</p>`;
+                    
+                    div.innerHTML = content;
+                    dataDiv.appendChild(div);
+                });
+            } catch (error) {
+                statusDiv.textContent = `Ошибка: ${error.message}`;
+                statusDiv.className = 'status error';
+                dataDiv.innerHTML = '<p class="error">Не удалось загрузить данные. Проверьте подключение к интернету.</p>';
+            }
+        }
+
+        async function loadSpecificData() {
+            const endpoint = document.getElementById('apiEndpoint').value;
+            const itemId = document.getElementById('itemId').value;
+            const statusDiv = document.getElementById('apiStatus');
+            const dataDiv = document.getElementById('apiData');
+            
+            if (!itemId || itemId < 1 || itemId > 100) {
+                statusDiv.textContent = 'Введите корректный ID (1-100)';
+                statusDiv.className = 'status error';
+                return;
+            }
+
+            statusDiv.textContent = 'Загрузка...';
+            statusDiv.className = 'status';
+            dataDiv.innerHTML = '';
+
+            try {
+                const response = await fetch(`${API_BASE}/${endpoint}/${itemId}`);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+                
+                const data = await response.json();
+                
+                statusDiv.textContent = 'Успешно загружено';
+                statusDiv.className = 'status success';
+                
+                const div = document.createElement('div');
+                div.className = 'data-item';
+                
+                let content = '<p><strong>Данные:</strong></p>';
+                for (let key in data) {
+                    if (data.hasOwnProperty(key)) {
+                        let value = data[key];
+                        if (typeof value === 'object') {
+                            value = JSON.stringify(value, null, 2);
+                        }
+                        content += `<p>${key}: ${value}</p>`;
+                    }
+                }
+                
+                div.innerHTML = content;
+                dataDiv.innerHTML = '';
+                dataDiv.appendChild(div);
+            } catch (error) {
+                statusDiv.textContent = `Ошибка: ${error.message}`;
+                statusDiv.className = 'status error';
+                dataDiv.innerHTML = '<p class="error">Не удалось загрузить данные. Проверьте подключение к интернету.</p>';
+            }
+        }
+
+        function connectWebSocket() {
+            const url = document.getElementById('wsUrl').value;
+            const statusDiv = document.getElementById('wsStatus');
+            const messagesDiv = document.getElementById('chatMessages');
+            
+            if (!url) {
+                statusDiv.textContent = 'Введите URL WebSocket';
+                statusDiv.className = 'status error';
+                return;
+            }
+
+            try {
+                ws = new WebSocket(url);
+                
+                ws.onopen = function() {
+                    statusDiv.textContent = 'Подключено';
+                    statusDiv.className = 'status success';
+                    addChatMessage('Система', 'Подключено к WebSocket серверу', 'success');
+                };
+                
+                ws.onmessage = function(event) {
+                    addChatMessage('Сервер', event.data, 'message');
+                };
+                
+                ws.onerror = function(error) {
+                    statusDiv.textContent = 'Ошибка соединения';
+                    statusDiv.className = 'status error';
+                    addChatMessage('Система', 'Ошибка WebSocket соединения', 'error');
+                };
+                
+                ws.onclose = function() {
+                    statusDiv.textContent = 'Отключено';
+                    statusDiv.className = 'status';
+                    addChatMessage('Система', 'Соединение закрыто', 'error');
+                };
+            } catch (error) {
+                statusDiv.textContent = `Ошибка: ${error.message}`;
+                statusDiv.className = 'status error';
+            }
+        }
+
+        function disconnectWebSocket() {
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+        }
+
+        function sendMessage() {
+            const messageInput = document.getElementById('chatMessage');
+            const message = messageInput.value.trim();
+            
+            if (!message) {
+                return;
+            }
+            
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                alert('WebSocket не подключен');
+                return;
+            }
+            
+            try {
+                ws.send(message);
+                addChatMessage('Вы', message, 'sent');
+                messageInput.value = '';
+            } catch (error) {
+                alert(`Ошибка отправки: ${error.message}`);
+            }
+        }
+
+        function addChatMessage(sender, message, type) {
+            const messagesDiv = document.getElementById('chatMessages');
+            const div = document.createElement('div');
+            div.className = 'chat-message';
+            
+            let color = '#00ff00';
+            if (type === 'error') color = '#ff0000';
+            if (type === 'success') color = '#00aa00';
+            
+            div.innerHTML = `<strong style="color: ${color}">${sender}:</strong> ${message}`;
+            messagesDiv.appendChild(div);
+            messagesDiv.scrollTop = messagesDiv.scrollHeight;
+        }
+
+        function connectSSE() {
+            const statusDiv = document.getElementById('sseStatus');
+            const updatesDiv = document.getElementById('sseUpdates');
+            
+            if (eventSource || sseSimulationInterval) {
+                statusDiv.textContent = 'Уже подключено';
+                statusDiv.className = 'status';
+                return;
+            }
+
+            try {
+                eventSource = new EventSource('https://jsonplaceholder.typicode.com/posts');
+                
+                eventSource.onopen = function() {
+                    statusDiv.textContent = 'Подключено к SSE';
+                    statusDiv.className = 'status success';
+                    addSSEUpdate('Подключено к Server-Sent Events');
+                };
+                
+                eventSource.onmessage = function(event) {
+                    sseUpdateCounter++;
+                    try {
+                        const data = JSON.parse(event.data);
+                        addSSEUpdate(`Обновление #${sseUpdateCounter}: ${data.title || 'Новое обновление'}`);
+                    } catch (e) {
+                        addSSEUpdate(`Обновление #${sseUpdateCounter}: ${event.data}`);
+                    }
+                };
+                
+                eventSource.onerror = function(error) {
+                    if (eventSource.readyState === EventSource.CLOSED) {
+                        statusDiv.textContent = 'SSE недоступен. Запуск симуляции...';
+                        statusDiv.className = 'status';
+                        eventSource.close();
+                        eventSource = null;
+                        simulateSSEUpdates();
+                    } else {
+                        statusDiv.textContent = 'Ошибка SSE соединения';
+                        statusDiv.className = 'status error';
+                    }
+                };
+            } catch (error) {
+                statusDiv.textContent = `Ошибка: ${error.message}. Запуск симуляции...`;
+                statusDiv.className = 'status';
+                addSSEUpdate('Ошибка подключения. Запуск симуляции обновлений...');
+                simulateSSEUpdates();
+            }
+        }
+
+        function simulateSSEUpdates() {
+            const statusDiv = document.getElementById('sseStatus');
+            statusDiv.textContent = 'Симуляция SSE обновлений (активна)';
+            statusDiv.className = 'status success';
+            
+            const messages = [
+                'Новый пост: "Изучаем HTML5 API"',
+                'Обновление: Пользователь добавил комментарий',
+                'Новость: Вышла новая версия приложения',
+                'Уведомление: Новый пользователь зарегистрирован',
+                'Обновление: Изменен статус заказа',
+                'Новость: Завершено техническое обслуживание',
+                'Уведомление: Новое сообщение в чате',
+                'Обновление: Добавлен новый контент'
+            ];
+            
+            sseSimulationInterval = setInterval(() => {
+                sseUpdateCounter++;
+                const randomMessage = messages[Math.floor(Math.random() * messages.length)];
+                addSSEUpdate(`Обновление #${sseUpdateCounter}: ${randomMessage}`);
+            }, 3000);
+            
+            addSSEUpdate('Симуляция Server-Sent Events запущена. Обновления каждые 3 секунды.');
+        }
+
+        function disconnectSSE() {
+            if (eventSource) {
+                eventSource.close();
+                eventSource = null;
+            }
+            if (sseSimulationInterval) {
+                clearInterval(sseSimulationInterval);
+                sseSimulationInterval = null;
+            }
+            const statusDiv = document.getElementById('sseStatus');
+            statusDiv.textContent = 'Отключено';
+            statusDiv.className = 'status';
+        }
+
+        function addSSEUpdate(message) {
+            const updatesDiv = document.getElementById('sseUpdates');
+            const div = document.createElement('div');
+            div.className = 'sse-update';
+            div.innerHTML = `<p>${new Date().toLocaleTimeString()}: ${message}</p>`;
+            updatesDiv.appendChild(div);
+            updatesDiv.scrollTop = updatesDiv.scrollHeight;
+        }
+
+        document.getElementById('chatMessage').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+    </script>
+</body>
+</html>
+

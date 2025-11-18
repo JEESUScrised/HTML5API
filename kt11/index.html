@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #000000;
+            color: #00ff00;
+            font-family: 'Courier New', monospace;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        h1 {
+            color: #00ff00;
+            margin-bottom: 20px;
+            font-size: 24px;
+            text-align: center;
+        }
+        .section {
+            margin-bottom: 30px;
+            border: 1px solid #00ff00;
+            padding: 15px;
+        }
+        .section h2 {
+            color: #00ff00;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+        button {
+            background-color: #000000;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 8px 15px;
+            font-family: 'Courier New', monospace;
+            cursor: pointer;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        button:hover {
+            background-color: #00ff00;
+            color: #000000;
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        input[type="number"] {
+            background-color: #000000;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 8px;
+            font-family: 'Courier New', monospace;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        input[type="number"]:focus {
+            outline: none;
+        }
+        canvas {
+            border: 1px solid #00ff00;
+            display: block;
+            margin: 10px 0;
+            background-color: #001100;
+        }
+        .history-controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        .history-info {
+            padding: 10px;
+            border: 1px solid #00ff00;
+            background-color: #001100;
+            margin-top: 10px;
+        }
+        .worker-controls {
+            margin-bottom: 15px;
+        }
+        .worker-result {
+            padding: 10px;
+            border: 1px solid #00ff00;
+            background-color: #001100;
+            margin-top: 10px;
+            min-height: 50px;
+        }
+        .message {
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid;
+        }
+        .message.success {
+            color: #00aa00;
+            border-color: #00aa00;
+            background-color: #001100;
+        }
+        .message.error {
+            color: #ff0000;
+            border-color: #ff0000;
+            background-color: #110000;
+        }
+        .canvas-controls {
+            margin: 10px 0;
+        }
+        .canvas-controls label {
+            margin-right: 15px;
+        }
+        .canvas-controls input[type="range"] {
+            width: 200px;
+            margin: 0 10px;
+        }
+    </style>
+</head>
+<body>
+    <h1>КТ №11. Web Workers, Notifications API</h1>
+
+    <div class="section">
+        <h2>1. История браузера</h2>
+        <div class="history-controls">
+            <button onclick="goBack()" id="backBtn">Назад</button>
+            <button onclick="goForward()" id="forwardBtn">Вперед</button>
+            <button onclick="addHistoryEntry()">Добавить запись в историю</button>
+        </div>
+        <div class="history-info">
+            <p>Длина истории: <span id="historyLength">0</span></p>
+            <p>Текущий URL: <span id="currentUrl"></span></p>
+            <p>История переходов:</p>
+            <ul id="historyList"></ul>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>2. Графика и Анимация (Canvas)</h2>
+        <canvas id="animationCanvas" width="800" height="400"></canvas>
+        <div class="canvas-controls">
+            <button onclick="startAnimation()">Запустить анимацию</button>
+            <button onclick="stopAnimation()">Остановить анимацию</button>
+            <label>Скорость: <input type="range" id="speedControl" min="1" max="10" value="3" onchange="updateSpeed(this.value)"></label>
+            <label>Количество объектов: <input type="range" id="countControl" min="5" max="50" value="10" onchange="updateCount(this.value)"></label>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>3. Web Workers</h2>
+        <div class="worker-controls">
+            <div>
+                <label>Сложные вычисления (число итераций):</label>
+                <input type="number" id="calcInput" value="1000000" min="1000" max="10000000">
+                <button onclick="startCalculation()">Запустить вычисления</button>
+            </div>
+            <div style="margin-top: 15px;">
+                <label>Число Фибоначчи (n):</label>
+                <input type="number" id="fibInput" value="40" min="1" max="45">
+                <button onclick="calculateFibonacci()">Вычислить</button>
+            </div>
+            <div style="margin-top: 15px;">
+                <label>Простые числа до:</label>
+                <input type="number" id="primeInput" value="1000" min="10" max="10000">
+                <button onclick="findPrimes()">Найти</button>
+            </div>
+            <button onclick="requestNotificationPermission()">Разрешить уведомления</button>
+        </div>
+        <div id="workerMessages"></div>
+        <div id="workerResult" class="worker-result"></div>
+    </div>
+
+    <script>
+        let historyEntries = [];
+        let currentHistoryIndex = -1;
+        let animationId = null;
+        let worker = null;
+        let animationSpeed = 3;
+        let objectCount = 10;
+        let objects = [];
+
+        function updateHistoryInfo() {
+            document.getElementById('historyLength').textContent = history.length;
+            document.getElementById('currentUrl').textContent = window.location.href;
+            
+            const backBtn = document.getElementById('backBtn');
+            const forwardBtn = document.getElementById('forwardBtn');
+            
+            backBtn.disabled = history.length <= 1;
+            
+            const historyList = document.getElementById('historyList');
+            historyList.innerHTML = '';
+            if (historyEntries.length === 0) {
+                historyList.innerHTML = '<li>История пуста. Добавьте записи для навигации.</li>';
+            } else {
+                historyEntries.forEach((entry, index) => {
+                    const li = document.createElement('li');
+                    li.textContent = `${index + 1}. ${entry}`;
+                    if (index === currentHistoryIndex) {
+                        li.style.color = '#ff0000';
+                        li.style.fontWeight = 'bold';
+                    }
+                    historyList.appendChild(li);
+                });
+            }
+        }
+
+        function goBack() {
+            try {
+                if (history.length > 1) {
+                    history.back();
+                    showMessage('workerMessages', 'Переход назад', 'success');
+                } else {
+                    showMessage('workerMessages', 'Невозможно перейти назад - нет записей в истории', 'error');
+                }
+            } catch (err) {
+                console.error('Ошибка навигации назад:', err);
+                showMessage('workerMessages', `Ошибка: ${err.message}`, 'error');
+            }
+        }
+
+        function goForward() {
+            try {
+                history.forward();
+                showMessage('workerMessages', 'Переход вперед', 'success');
+            } catch (err) {
+                console.error('Ошибка навигации вперед:', err);
+                showMessage('workerMessages', `Ошибка: ${err.message}`, 'error');
+            }
+        }
+
+        function addHistoryEntry() {
+            const entry = `Запись ${historyEntries.length + 1} - ${new Date().toLocaleTimeString()}`;
+            historyEntries.push(entry);
+            currentHistoryIndex = historyEntries.length - 1;
+            history.pushState({ entry: entry, index: currentHistoryIndex }, '', `#entry-${historyEntries.length}`);
+            updateHistoryInfo();
+            showMessage('workerMessages', 'Запись добавлена в историю', 'success');
+        }
+
+        window.addEventListener('popstate', function(e) {
+            if (e.state && e.state.index !== undefined) {
+                currentHistoryIndex = e.state.index;
+            } else {
+                const hash = window.location.hash;
+                if (hash) {
+                    const match = hash.match(/#entry-(\d+)/);
+                    if (match) {
+                        currentHistoryIndex = parseInt(match[1]) - 1;
+                    } else {
+                        currentHistoryIndex = historyEntries.length - 1;
+                    }
+                } else {
+                    currentHistoryIndex = -1;
+                }
+            }
+            updateHistoryInfo();
+        });
+        
+
+        const canvas = document.getElementById('animationCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function initObjects() {
+            objects = [];
+            for (let i = 0; i < objectCount; i++) {
+                objects.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    vx: (Math.random() - 0.5) * animationSpeed,
+                    vy: (Math.random() - 0.5) * animationSpeed,
+                    radius: 10 + Math.random() * 20,
+                    color: `hsl(${Math.random() * 360}, 70%, 50%)`
+                });
+            }
+        }
+
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            objects.forEach(obj => {
+                obj.x += obj.vx;
+                obj.y += obj.vy;
+                
+                if (obj.x + obj.radius > canvas.width || obj.x - obj.radius < 0) {
+                    obj.vx = -obj.vx;
+                }
+                if (obj.y + obj.radius > canvas.height || obj.y - obj.radius < 0) {
+                    obj.vy = -obj.vy;
+                }
+                
+                ctx.beginPath();
+                ctx.arc(obj.x, obj.y, obj.radius, 0, Math.PI * 2);
+                ctx.fillStyle = obj.color;
+                ctx.fill();
+                ctx.strokeStyle = '#00ff00';
+                ctx.stroke();
+            });
+            
+            animationId = requestAnimationFrame(animate);
+        }
+
+        function startAnimation() {
+            if (animationId) return;
+            initObjects();
+            animate();
+        }
+
+        function stopAnimation() {
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+
+        function updateSpeed(value) {
+            animationSpeed = parseInt(value);
+            objects.forEach(obj => {
+                const speed = Math.sqrt(obj.vx * obj.vx + obj.vy * obj.vy);
+                if (speed > 0) {
+                    obj.vx = (obj.vx / speed) * animationSpeed;
+                    obj.vy = (obj.vy / speed) * animationSpeed;
+                }
+            });
+        }
+
+        function updateCount(value) {
+            objectCount = parseInt(value);
+            if (animationId) {
+                stopAnimation();
+                startAnimation();
+            }
+        }
+
+        function initWorker() {
+            if (!worker) {
+                try {
+                    let workerCode = `
+self.onmessage = function(e) {
+    const { type, data } = e.data;
+    
+    if (type === 'calculate') {
+        const { number } = data;
+        
+        let result = 0;
+        for (let i = 0; i < number; i++) {
+            result += Math.sqrt(i) * Math.sin(i) * Math.cos(i);
+        }
+        
+        self.postMessage({
+            type: 'result',
+            result: result,
+            input: number
+        });
+    } else if (type === 'fibonacci') {
+        const { n } = data;
+        
+        function fib(n) {
+            if (n <= 1) return n;
+            return fib(n - 1) + fib(n - 2);
+        }
+        
+        const result = fib(n);
+        
+        self.postMessage({
+            type: 'fibonacciResult',
+            result: result,
+            input: n
+        });
+    } else if (type === 'prime') {
+        const { max } = data;
+        const primes = [];
+        
+        for (let num = 2; num <= max; num++) {
+            let isPrime = true;
+            for (let i = 2; i <= Math.sqrt(num); i++) {
+                if (num % i === 0) {
+                    isPrime = false;
+                    break;
+                }
+            }
+            if (isPrime) {
+                primes.push(num);
+            }
+        }
+        
+        self.postMessage({
+            type: 'primeResult',
+            result: primes,
+            count: primes.length
+        });
+    }
+};
+`;
+                    const blob = new Blob([workerCode], { type: 'application/javascript' });
+                    const workerUrl = URL.createObjectURL(blob);
+                    worker = new Worker(workerUrl);
+                    
+                    worker.onmessage = function(e) {
+                        try {
+                            const { type, result, input, count } = e.data;
+                            const resultDiv = document.getElementById('workerResult');
+                            
+                            if (type === 'result') {
+                                resultDiv.innerHTML = `
+                                    <p><strong>Вычисления завершены!</strong></p>
+                                    <p>Входное значение: ${input}</p>
+                                    <p>Результат: ${result.toFixed(2)}</p>
+                                    <p>Время выполнения: в фоновом потоке (UI не заблокирован)</p>
+                                `;
+                                showNotification('Вычисления завершены', `Результат: ${result.toFixed(2)}`);
+                                showMessage('workerMessages', 'Вычисления успешно завершены', 'success');
+                            } else if (type === 'fibonacciResult') {
+                                resultDiv.innerHTML = `
+                                    <p><strong>Число Фибоначчи вычислено!</strong></p>
+                                    <p>F(${input}) = ${result}</p>
+                                `;
+                                showNotification('Фибоначчи вычислен', `F(${input}) = ${result}`);
+                                showMessage('workerMessages', 'Число Фибоначчи успешно вычислено', 'success');
+                            } else if (type === 'primeResult') {
+                                resultDiv.innerHTML = `
+                                    <p><strong>Простые числа найдены!</strong></p>
+                                    <p>Количество: ${count}</p>
+                                    <p>Первые 20: ${result.slice(0, 20).join(', ')}...</p>
+                                `;
+                                showNotification('Простые числа найдены', `Найдено ${count} простых чисел`);
+                                showMessage('workerMessages', `Найдено ${count} простых чисел`, 'success');
+                            }
+                        } catch (err) {
+                            console.error('Ошибка обработки сообщения от worker:', err);
+                            showMessage('workerMessages', `Ошибка обработки результата: ${err.message}`, 'error');
+                        }
+                    };
+                    
+                    worker.onerror = function(error) {
+                        console.error('Ошибка worker:', error);
+                        showMessage('workerMessages', `Ошибка воркера: ${error.message || 'Неизвестная ошибка'}`, 'error');
+                        document.getElementById('workerResult').innerHTML = '<p style="color: #ff0000;">Ошибка выполнения вычислений</p>';
+                    };
+                } catch (err) {
+                    console.error('Ошибка создания worker:', err);
+                    showMessage('workerMessages', `Не удалось создать worker: ${err.message}`, 'error');
+                }
+            }
+        }
+
+        function startCalculation() {
+            const number = parseInt(document.getElementById('calcInput').value);
+            if (!number || number < 1000) {
+                showMessage('workerMessages', 'Введите число от 1000 до 10000000', 'error');
+                return;
+            }
+            
+            initWorker();
+            
+            if (!worker) {
+                showMessage('workerMessages', 'Не удалось инициализировать worker. Проверьте, что файл worker.js доступен.', 'error');
+                return;
+            }
+            
+            try {
+                showMessage('workerMessages', 'Вычисления запущены в фоновом потоке...', 'success');
+                document.getElementById('workerResult').innerHTML = '<p>Вычисления в процессе...</p>';
+                
+                worker.postMessage({
+                    type: 'calculate',
+                    data: { number: number }
+                });
+            } catch (err) {
+                console.error('Ошибка отправки сообщения worker:', err);
+                showMessage('workerMessages', `Ошибка: ${err.message}`, 'error');
+            }
+        }
+
+        function calculateFibonacci() {
+            const n = parseInt(document.getElementById('fibInput').value);
+            if (!n || n < 1 || n > 45) {
+                showMessage('workerMessages', 'Введите число от 1 до 45', 'error');
+                return;
+            }
+            
+            initWorker();
+            
+            if (!worker) {
+                showMessage('workerMessages', 'Не удалось инициализировать worker. Проверьте, что файл worker.js доступен.', 'error');
+                return;
+            }
+            
+            try {
+                showMessage('workerMessages', 'Вычисление числа Фибоначчи...', 'success');
+                document.getElementById('workerResult').innerHTML = '<p>Вычисление в процессе...</p>';
+                
+                worker.postMessage({
+                    type: 'fibonacci',
+                    data: { n: n }
+                });
+            } catch (err) {
+                console.error('Ошибка отправки сообщения worker:', err);
+                showMessage('workerMessages', `Ошибка: ${err.message}`, 'error');
+            }
+        }
+
+        function findPrimes() {
+            const max = parseInt(document.getElementById('primeInput').value);
+            if (!max || max < 10 || max > 10000) {
+                showMessage('workerMessages', 'Введите число от 10 до 10000', 'error');
+                return;
+            }
+            
+            initWorker();
+            
+            if (!worker) {
+                showMessage('workerMessages', 'Не удалось инициализировать worker. Проверьте, что файл worker.js доступен.', 'error');
+                return;
+            }
+            
+            try {
+                showMessage('workerMessages', 'Поиск простых чисел...', 'success');
+                document.getElementById('workerResult').innerHTML = '<p>Поиск в процессе...</p>';
+                
+                worker.postMessage({
+                    type: 'prime',
+                    data: { max: max }
+                });
+            } catch (err) {
+                console.error('Ошибка отправки сообщения worker:', err);
+                showMessage('workerMessages', `Ошибка: ${err.message}`, 'error');
+            }
+        }
+
+        function requestNotificationPermission() {
+            if (!('Notification' in window)) {
+                showMessage('workerMessages', 'Уведомления не поддерживаются вашим браузером', 'error');
+                return;
+            }
+            
+            Notification.requestPermission().then(function(permission) {
+                if (permission === 'granted') {
+                    showMessage('workerMessages', 'Разрешение на уведомления получено', 'success');
+                    showNotification('Уведомления включены', 'Теперь вы будете получать уведомления о завершении вычислений');
+                } else {
+                    showMessage('workerMessages', 'Разрешение на уведомления отклонено', 'error');
+                }
+            });
+        }
+
+        function showNotification(title, body) {
+            if ('Notification' in window && Notification.permission === 'granted') {
+                new Notification(title, {
+                    body: body,
+                    icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="40" fill="%2300ff00"/></svg>'
+                });
+            }
+        }
+
+        function showMessage(containerId, message, type) {
+            const container = document.getElementById(containerId);
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${type}`;
+            messageDiv.textContent = message;
+            container.innerHTML = '';
+            container.appendChild(messageDiv);
+            
+            setTimeout(() => {
+                messageDiv.remove();
+            }, 5000);
+        }
+
+        window.onload = function() {
+            const hash = window.location.hash;
+            if (hash) {
+                const match = hash.match(/#entry-(\d+)/);
+                if (match) {
+                    currentHistoryIndex = parseInt(match[1]) - 1;
+                }
+            } else {
+                const initialEntry = 'Начальная страница';
+                historyEntries.push(initialEntry);
+                currentHistoryIndex = 0;
+                history.replaceState({ entry: initialEntry, index: 0 }, '', window.location.href);
+            }
+            updateHistoryInfo();
+            initObjects();
+        };
+
+        window.onbeforeunload = function() {
+            if (worker) {
+                worker.terminate();
+            }
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+            }
+        };
+    </script>
+</body>
+</html>
+

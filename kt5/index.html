@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #000000;
+            color: #00ff00;
+            font-family: 'Courier New', monospace;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        h1 {
+            color: #00ff00;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+        .section {
+            margin-bottom: 30px;
+            border: 1px solid #00ff00;
+            padding: 15px;
+        }
+        .section h2 {
+            color: #00ff00;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+        button {
+            background-color: #000000;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 8px 15px;
+            font-family: 'Courier New', monospace;
+            cursor: pointer;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        button:hover {
+            background-color: #00ff00;
+            color: #000000;
+        }
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        input[type="file"] {
+            margin-bottom: 10px;
+            color: #00ff00;
+        }
+        input[type="range"] {
+            width: 200px;
+            margin: 0 10px;
+        }
+        .media-controls {
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .media-controls label {
+            margin-right: 10px;
+        }
+        video, audio {
+            width: 100%;
+            max-width: 600px;
+            margin-bottom: 10px;
+        }
+        canvas {
+            border: 1px solid #00ff00;
+            display: block;
+            margin: 10px 0;
+            background-color: #001100;
+        }
+        .canvas-controls {
+            margin: 10px 0;
+        }
+        .image-controls {
+            margin: 10px 0;
+        }
+        .image-controls input[type="range"] {
+            display: block;
+            margin: 10px 0;
+        }
+        .filter-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>КТ №5. Мультимедиа, Графика и Обработка Изображений</h1>
+
+    <div class="section">
+        <h2>1. Аудио и Видео</h2>
+        <div>
+            <label>Выберите аудио файл: <input type="file" id="audioFile" accept="audio/*"></label>
+            <audio id="audioPlayer" controls style="display: none;"></audio>
+            <div class="media-controls" id="audioControls" style="display: none;">
+                <button onclick="toggleAudio()">Воспроизвести</button>
+                <button onclick="stopAudio()">Стоп</button>
+                <label>Громкость: <input type="range" id="audioVolume" min="0" max="1" step="0.1" value="1" onchange="setAudioVolume(this.value)"></label>
+            </div>
+        </div>
+        <div style="margin-top: 20px;">
+            <label>Выберите видео файл: <input type="file" id="videoFile" accept="video/*"></label>
+            <video id="videoPlayer" controls style="display: none;"></video>
+            <div class="media-controls" id="videoControls" style="display: none;">
+                <button onclick="toggleVideo()">Воспроизвести</button>
+                <button onclick="stopVideo()">Стоп</button>
+                <label>Громкость: <input type="range" id="videoVolume" min="0" max="1" step="0.1" value="1" onchange="setVideoVolume(this.value)"></label>
+            </div>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>2. Графика и Анимация</h2>
+        <canvas id="animationCanvas" width="600" height="400"></canvas>
+        <div class="canvas-controls">
+            <button onclick="startAnimation()">Запустить анимацию</button>
+            <button onclick="stopAnimation()">Остановить анимацию</button>
+            <label>Скорость: <input type="range" id="animationSpeed" min="1" max="10" value="3" onchange="updateAnimationSpeed(this.value)"></label>
+            <label>Размер: <input type="range" id="animationSize" min="10" max="50" value="20" onchange="updateAnimationSize(this.value)"></label>
+        </div>
+    </div>
+
+    <div class="section">
+        <h2>3. Работа с Изображениями</h2>
+        <label>Загрузить изображение: <input type="file" id="imageFile" accept="image/*"></label>
+        <canvas id="imageCanvas" width="600" height="400"></canvas>
+        <div class="image-controls">
+            <label>Размер: <input type="range" id="imageScale" min="0.1" max="2" step="0.1" value="1" onchange="applyImageScale(this.value)"></label>
+            <label>Яркость: <input type="range" id="imageBrightness" min="0" max="200" value="100" onchange="applyImageFilter()"></label>
+            <label>Контраст: <input type="range" id="imageContrast" min="0" max="200" value="100" onchange="applyImageFilter()"></label>
+            <div class="filter-buttons">
+                <button onclick="applyFilter('grayscale')">Черно-белое</button>
+                <button onclick="applyFilter('sepia')">Сепия</button>
+                <button onclick="applyFilter('invert')">Инверсия</button>
+                <button onclick="applyFilter('blur')">Размытие</button>
+                <button onclick="resetImage()">Сброс</button>
+            </div>
+            <button onclick="saveImage()">Сохранить изображение</button>
+        </div>
+    </div>
+
+    <script>
+        let audioPlayer = document.getElementById('audioPlayer');
+        let videoPlayer = document.getElementById('videoPlayer');
+        let animationCanvas = document.getElementById('animationCanvas');
+        let animationCtx = animationCanvas.getContext('2d');
+        let imageCanvas = document.getElementById('imageCanvas');
+        let imageCtx = imageCanvas.getContext('2d');
+        let animationId = null;
+        let animationSpeed = 3;
+        let animationSize = 20;
+        let x = 50;
+        let y = 50;
+        let dx = 2;
+        let dy = 2;
+        let originalImage = null;
+        let currentImage = null;
+
+        document.getElementById('audioFile').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const url = URL.createObjectURL(file);
+                audioPlayer.src = url;
+                audioPlayer.style.display = 'block';
+                document.getElementById('audioControls').style.display = 'flex';
+            }
+        });
+
+        document.getElementById('videoFile').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const url = URL.createObjectURL(file);
+                videoPlayer.src = url;
+                videoPlayer.style.display = 'block';
+                document.getElementById('videoControls').style.display = 'flex';
+            }
+        });
+
+        function toggleAudio() {
+            const btn = document.querySelector('#audioControls button');
+            if (audioPlayer.paused) {
+                audioPlayer.play();
+                btn.textContent = 'Пауза';
+            } else {
+                audioPlayer.pause();
+                btn.textContent = 'Воспроизвести';
+            }
+        }
+
+        function stopAudio() {
+            audioPlayer.pause();
+            audioPlayer.currentTime = 0;
+            document.querySelector('#audioControls button').textContent = 'Воспроизвести';
+        }
+
+        function setAudioVolume(value) {
+            audioPlayer.volume = value;
+        }
+
+        function toggleVideo() {
+            const btn = document.querySelector('#videoControls button');
+            if (videoPlayer.paused) {
+                videoPlayer.play();
+                btn.textContent = 'Пауза';
+            } else {
+                videoPlayer.pause();
+                btn.textContent = 'Воспроизвести';
+            }
+        }
+
+        function stopVideo() {
+            videoPlayer.pause();
+            videoPlayer.currentTime = 0;
+            document.querySelector('#videoControls button').textContent = 'Воспроизвести';
+        }
+
+        function setVideoVolume(value) {
+            videoPlayer.volume = value;
+        }
+
+        function startAnimation() {
+            if (animationId) return;
+            x = 50;
+            y = 50;
+            dx = animationSpeed;
+            dy = animationSpeed;
+            animate();
+        }
+
+        function stopAnimation() {
+            if (animationId) {
+                cancelAnimationFrame(animationId);
+                animationId = null;
+            }
+        }
+
+        function updateAnimationSpeed(value) {
+            animationSpeed = parseInt(value);
+            if (animationId) {
+                dx = dx > 0 ? animationSpeed : -animationSpeed;
+                dy = dy > 0 ? animationSpeed : -animationSpeed;
+            }
+        }
+
+        function updateAnimationSize(value) {
+            animationSize = parseInt(value);
+        }
+
+        function animate() {
+            animationCtx.clearRect(0, 0, animationCanvas.width, animationCanvas.height);
+            
+            animationCtx.fillStyle = '#00ff00';
+            animationCtx.beginPath();
+            animationCtx.arc(x, y, animationSize, 0, Math.PI * 2);
+            animationCtx.fill();
+            
+            x += dx;
+            y += dy;
+            
+            if (x + animationSize > animationCanvas.width || x - animationSize < 0) {
+                dx = -dx;
+            }
+            if (y + animationSize > animationCanvas.height || y - animationSize < 0) {
+                dy = -dy;
+            }
+            
+            animationId = requestAnimationFrame(animate);
+        }
+
+        document.getElementById('imageFile').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const img = new Image();
+                    img.onload = function() {
+                        originalImage = img;
+                        currentImage = img;
+                        imageCanvas.width = img.width;
+                        imageCanvas.height = img.height;
+                        imageCtx.drawImage(img, 0, 0);
+                    };
+                    img.src = event.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        function applyImageScale(value) {
+            if (!originalImage) return;
+            const scale = parseFloat(value);
+            imageCanvas.width = originalImage.width * scale;
+            imageCanvas.height = originalImage.height * scale;
+            imageCtx.drawImage(originalImage, 0, 0, imageCanvas.width, imageCanvas.height);
+            currentImage = originalImage;
+        }
+
+        function applyImageFilter() {
+            if (!currentImage) return;
+            const brightness = document.getElementById('imageBrightness').value;
+            const contrast = document.getElementById('imageContrast').value;
+            
+            imageCtx.clearRect(0, 0, imageCanvas.width, imageCanvas.height);
+            imageCtx.drawImage(currentImage, 0, 0, imageCanvas.width, imageCanvas.height);
+            
+            const imageData = imageCtx.getImageData(0, 0, imageCanvas.width, imageCanvas.height);
+            const data = imageData.data;
+            
+            const brightnessFactor = (brightness - 100) / 100;
+            const contrastFactor = (contrast - 100) / 100;
+            
+            for (let i = 0; i < data.length; i += 4) {
+                data[i] = Math.min(255, Math.max(0, data[i] + (brightnessFactor * 255) + (contrastFactor * (data[i] - 128))));
+                data[i + 1] = Math.min(255, Math.max(0, data[i + 1] + (brightnessFactor * 255) + (contrastFactor * (data[i + 1] - 128))));
+                data[i + 2] = Math.min(255, Math.max(0, data[i + 2] + (brightnessFactor * 255) + (contrastFactor * (data[i + 2] - 128))));
+            }
+            
+            imageCtx.putImageData(imageData, 0, 0);
+        }
+
+        function applyFilter(filterType) {
+            if (!currentImage) return;
+            
+            imageCtx.clearRect(0, 0, imageCanvas.width, imageCanvas.height);
+            imageCtx.drawImage(currentImage, 0, 0, imageCanvas.width, imageCanvas.height);
+            
+            const imageData = imageCtx.getImageData(0, 0, imageCanvas.width, imageCanvas.height);
+            const data = imageData.data;
+            
+            for (let i = 0; i < data.length; i += 4) {
+                let r = data[i];
+                let g = data[i + 1];
+                let b = data[i + 2];
+                
+                switch(filterType) {
+                    case 'grayscale':
+                        const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+                        data[i] = gray;
+                        data[i + 1] = gray;
+                        data[i + 2] = gray;
+                        break;
+                    case 'sepia':
+                        data[i] = Math.min(255, (r * 0.393) + (g * 0.769) + (b * 0.189));
+                        data[i + 1] = Math.min(255, (r * 0.349) + (g * 0.686) + (b * 0.168));
+                        data[i + 2] = Math.min(255, (r * 0.272) + (g * 0.534) + (b * 0.131));
+                        break;
+                    case 'invert':
+                        data[i] = 255 - r;
+                        data[i + 1] = 255 - g;
+                        data[i + 2] = 255 - b;
+                        break;
+                    case 'blur':
+                        break;
+                }
+            }
+            
+            if (filterType === 'blur') {
+                imageCtx.filter = 'blur(5px)';
+                imageCtx.drawImage(currentImage, 0, 0, imageCanvas.width, imageCanvas.height);
+                imageCtx.filter = 'none';
+            } else {
+                imageCtx.putImageData(imageData, 0, 0);
+            }
+        }
+
+        function resetImage() {
+            if (!originalImage) return;
+            currentImage = originalImage;
+            imageCanvas.width = originalImage.width;
+            imageCanvas.height = originalImage.height;
+            imageCtx.drawImage(originalImage, 0, 0);
+            document.getElementById('imageScale').value = 1;
+            document.getElementById('imageBrightness').value = 100;
+            document.getElementById('imageContrast').value = 100;
+        }
+
+        function saveImage() {
+            if (!imageCanvas) return;
+            const dataURL = imageCanvas.toDataURL('image/png');
+            const link = document.createElement('a');
+            link.download = 'processed-image.png';
+            link.href = dataURL;
+            link.click();
+        }
+    </script>
+</body>
+</html>
+

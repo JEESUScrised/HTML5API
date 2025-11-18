@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TechNova Solutions - IT Компания</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #000000;
+            color: #00ff00;
+            font-family: 'Courier New', monospace;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        header {
+            border-bottom: 2px solid #00ff00;
+            padding: 20px 0;
+            margin-bottom: 30px;
+        }
+        h1 {
+            color: #00ff00;
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+        nav {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        nav a {
+            color: #00ff00;
+            text-decoration: none;
+            padding: 10px 20px;
+            border: 1px solid #00ff00;
+            background-color: #000000;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        nav a:hover {
+            background-color: #00ff00;
+            color: #000000;
+        }
+        nav a.active {
+            background-color: #00ff00;
+            color: #000000;
+        }
+        #content {
+            min-height: 400px;
+            padding: 30px;
+            border: 1px solid #00ff00;
+            background-color: #001100;
+        }
+        .page {
+            display: none;
+        }
+        .page.active {
+            display: block;
+        }
+        .page h2 {
+            color: #00ff00;
+            margin-bottom: 20px;
+            font-size: 20px;
+        }
+        .page p {
+            margin-bottom: 15px;
+            line-height: 1.6;
+        }
+        .page ul {
+            margin-left: 30px;
+            margin-bottom: 15px;
+        }
+        .page li {
+            margin-bottom: 10px;
+        }
+        .contact-info {
+            margin-top: 20px;
+        }
+        .contact-info p {
+            padding: 10px;
+            border-left: 3px solid #00ff00;
+            margin-bottom: 10px;
+            background-color: #000000;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>TechNova Solutions</h1>
+            <nav>
+                <a href="/" data-route="home">Главная</a>
+                <a href="/about" data-route="about">О нас</a>
+                <a href="/contacts" data-route="contacts">Контакты</a>
+            </nav>
+        </header>
+
+        <main id="content">
+            <div id="home" class="page active">
+                <h2>Добро пожаловать в TechNova Solutions</h2>
+                <p>TechNova Solutions - ведущая IT-компания, специализирующаяся на разработке инновационных программных решений для бизнеса.</p>
+                <p>Мы создаем современные веб-приложения, мобильные решения и корпоративное программное обеспечение, помогая компаниям достигать новых высот в цифровую эпоху.</p>
+                <p><strong>Наши основные направления:</strong></p>
+                <ul>
+                    <li>Разработка веб-приложений и SPA (Single Page Applications)</li>
+                    <li>Создание мобильных приложений для iOS и Android</li>
+                    <li>Корпоративные решения и автоматизация бизнес-процессов</li>
+                    <li>Облачные сервисы и микросервисная архитектура</li>
+                    <li>Интеграция систем и миграция данных</li>
+                    <li>Консалтинг и техническая поддержка</li>
+                </ul>
+                <p>Более 10 лет мы помогаем компаниям различных масштабов - от стартапов до крупных корпораций - реализовывать их технологические амбиции.</p>
+                <p>Наша команда состоит из опытных разработчиков, дизайнеров, аналитиков и менеджеров проектов, которые работают вместе для достижения выдающихся результатов.</p>
+            </div>
+
+            <div id="about" class="page">
+                <h2>О компании TechNova Solutions</h2>
+                <p>TechNova Solutions была основана в 2014 году группой энтузиастов, которые верили в силу технологий для преобразования бизнеса. За годы работы мы выросли из небольшой команды разработчиков в признанную IT-компанию с офисами в трех городах.</p>
+                
+                <p><strong>Наша миссия:</strong></p>
+                <p>Создавать технологические решения, которые делают бизнес эффективнее, а жизнь людей - проще и удобнее.</p>
+                
+                <p><strong>Наши ценности:</strong></p>
+                <ul>
+                    <li><strong>Инновации</strong> - мы всегда в поиске новых технологий и подходов</li>
+                    <li><strong>Качество</strong> - каждый проект проходит строгий контроль качества</li>
+                    <li><strong>Прозрачность</strong> - открытое общение с клиентами на всех этапах</li>
+                    <li><strong>Ответственность</strong> - мы отвечаем за каждый проект от начала до конца</li>
+                    <li><strong>Развитие</strong> - постоянное обучение и совершенствование команды</li>
+                </ul>
+                
+                <p><strong>Технологический стек:</strong></p>
+                <ul>
+                    <li>Frontend: JavaScript (ES6+), TypeScript, React, Vue.js, Angular</li>
+                    <li>Backend: Node.js, Python, Java, .NET, Go</li>
+                    <li>Базы данных: PostgreSQL, MongoDB, Redis, MySQL</li>
+                    <li>Облачные платформы: AWS, Azure, Google Cloud</li>
+                    <li>Мобильная разработка: React Native, Flutter, Swift, Kotlin</li>
+                    <li>DevOps: Docker, Kubernetes, CI/CD, GitLab, Jenkins</li>
+                </ul>
+                
+                <p><strong>Наши достижения:</strong></p>
+                <ul>
+                    <li>Более 200 успешно реализованных проектов</li>
+                    <li>Команда из 50+ специалистов</li>
+                    <li>Сертификаты ISO 9001 и ISO 27001</li>
+                    <li>Партнерства с ведущими технологическими компаниями</li>
+                    <li>Награды за лучшие IT-решения года</li>
+                </ul>
+                
+                <p>Мы гордимся каждым проектом и каждым клиентом, который доверяет нам свои технологические задачи.</p>
+            </div>
+
+            <div id="contacts" class="page">
+                <h2>Контакты</h2>
+                <p>Свяжитесь с нами любым удобным способом. Наша команда готова обсудить ваш проект и предложить оптимальное решение.</p>
+                
+                <div class="contact-info">
+                    <p><strong>Главный офис (Москва):</strong></p>
+                    <p>г. Москва, ул. Технологическая, д. 15, офис 301</p>
+                    <p>БЦ "Инновация", 3 этаж</p>
+                    <p>Телефон: +7 (495) 123-45-67</p>
+                    <p>Email: moscow@technova.solutions</p>
+                </div>
+                
+                <div class="contact-info">
+                    <p><strong>Офис в Санкт-Петербурге:</strong></p>
+                    <p>г. Санкт-Петербург, Невский проспект, д. 28, офис 205</p>
+                    <p>Телефон: +7 (812) 234-56-78</p>
+                    <p>Email: spb@technova.solutions</p>
+                </div>
+                
+                <div class="contact-info">
+                    <p><strong>Офис в Новосибирске:</strong></p>
+                    <p>г. Новосибирск, ул. Академическая, д. 42, офис 101</p>
+                    <p>Телефон: +7 (383) 345-67-89</p>
+                    <p>Email: nsk@technova.solutions</p>
+                </div>
+                
+                <div class="contact-info">
+                    <p><strong>Общие контакты:</strong></p>
+                    <p>Email: info@technova.solutions</p>
+                    <p>Телефон: +7 (800) 100-20-30 (бесплатно по России)</p>
+                    <p>Время работы: Пн-Пт: 9:00 - 19:00 (МСК)</p>
+                    <p>Сайт: www.technova.solutions</p>
+                </div>
+                
+                <p><strong>Отдел продаж:</strong> sales@technova.solutions</p>
+                <p><strong>Техническая поддержка:</strong> support@technova.solutions</p>
+                <p><strong>Карьера:</strong> career@technova.solutions</p>
+                
+                <p>Мы всегда рады ответить на ваши вопросы и обсудить возможности сотрудничества. Оставьте заявку, и наш менеджер свяжется с вами в течение рабочего дня!</p>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const routes = {
+            '/': 'home',
+            '/about': 'about',
+            '/contacts': 'contacts'
+        };
+
+        function navigate(path) {
+            const route = routes[path] || 'home';
+            const pages = document.querySelectorAll('.page');
+            const navLinks = document.querySelectorAll('nav a');
+
+            pages.forEach(page => {
+                page.classList.remove('active');
+            });
+
+            navLinks.forEach(link => {
+                link.classList.remove('active');
+                if (link.getAttribute('href') === path) {
+                    link.classList.add('active');
+                }
+            });
+
+            const activePage = document.getElementById(route);
+            if (activePage) {
+                activePage.classList.add('active');
+            }
+
+            window.history.pushState({ path: path }, '', path);
+        }
+
+        function handleRoute() {
+            const path = window.location.pathname;
+            navigate(path);
+        }
+
+        document.querySelectorAll('nav a').forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                const path = this.getAttribute('href');
+                navigate(path);
+            });
+        });
+
+        window.addEventListener('popstate', function(e) {
+            handleRoute();
+        });
+
+        window.addEventListener('load', function() {
+            handleRoute();
+        });
+    </script>
+</body>
+</html>
+

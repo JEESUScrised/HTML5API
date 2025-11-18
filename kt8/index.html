@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background-color: #000000;
+            color: #00ff00;
+            font-family: 'Courier New', monospace;
+            padding: 20px;
+            min-height: 100vh;
+        }
+        h1 {
+            color: #00ff00;
+            margin-bottom: 20px;
+            font-size: 24px;
+            text-align: center;
+        }
+        .add-task {
+            margin-bottom: 30px;
+            padding: 15px;
+            border: 1px solid #00ff00;
+            background-color: #001100;
+        }
+        .add-task input {
+            background-color: #000000;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 8px;
+            font-family: 'Courier New', monospace;
+            width: 70%;
+            margin-right: 10px;
+        }
+        .add-task input:focus {
+            outline: none;
+        }
+        .add-task button {
+            background-color: #000000;
+            color: #00ff00;
+            border: 1px solid #00ff00;
+            padding: 8px 15px;
+            font-family: 'Courier New', monospace;
+            cursor: pointer;
+        }
+        .add-task button:hover {
+            background-color: #00ff00;
+            color: #000000;
+        }
+        .kanban-board {
+            display: flex;
+            gap: 20px;
+            justify-content: space-around;
+            flex-wrap: wrap;
+        }
+        .column {
+            flex: 1;
+            min-width: 250px;
+            border: 2px solid #00ff00;
+            background-color: #001100;
+            padding: 15px;
+            border-radius: 5px;
+        }
+        .column.drag-over {
+            background-color: #002200;
+            border-color: #00aa00;
+            box-shadow: 0 0 10px #00ff00;
+        }
+        .column-header {
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            padding: 10px;
+            border-bottom: 1px solid #00ff00;
+        }
+        .task-card {
+            background-color: #000000;
+            border: 1px solid #00ff00;
+            padding: 15px;
+            margin-bottom: 10px;
+            cursor: move;
+            border-radius: 3px;
+        }
+        .task-card:hover {
+            background-color: #001100;
+        }
+        .task-card.dragging {
+            opacity: 0.5;
+        }
+        .task-text {
+            margin-bottom: 10px;
+            word-wrap: break-word;
+        }
+        .task-actions {
+            display: flex;
+            justify-content: flex-end;
+        }
+        .task-actions button {
+            background-color: #000000;
+            color: #ff0000;
+            border: 1px solid #ff0000;
+            padding: 5px 10px;
+            font-family: 'Courier New', monospace;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .task-actions button:hover {
+            background-color: #ff0000;
+            color: #000000;
+        }
+        .empty-column {
+            text-align: center;
+            color: #00aa00;
+            font-style: italic;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+    <h1>КТ №8. Органайзер задач с Drag & Drop</h1>
+
+    <div class="add-task">
+        <input type="text" id="taskInput" placeholder="Введите новую задачу..." onkeypress="if(event.key==='Enter') addTask()">
+        <button onclick="addTask()">Добавить задачу</button>
+    </div>
+
+    <div class="kanban-board">
+        <div class="column" id="todo-column" ondrop="drop(event)" ondragover="allowDrop(event)" ondragleave="dragLeave(event)">
+            <div class="column-header">To Do</div>
+            <div id="todo-tasks"></div>
+        </div>
+
+        <div class="column" id="progress-column" ondrop="drop(event)" ondragover="allowDrop(event)" ondragleave="dragLeave(event)">
+            <div class="column-header">In Progress</div>
+            <div id="progress-tasks"></div>
+        </div>
+
+        <div class="column" id="done-column" ondrop="drop(event)" ondragover="allowDrop(event)" ondragleave="dragLeave(event)">
+            <div class="column-header">Done</div>
+            <div id="done-tasks"></div>
+        </div>
+    </div>
+
+    <script>
+        let tasks = {
+            todo: [],
+            progress: [],
+            done: []
+        };
+        const STORAGE_KEY = 'kanbanTasks';
+        let taskIdCounter = 0;
+
+        function loadTasks() {
+            const stored = localStorage.getItem(STORAGE_KEY);
+            if (stored) {
+                const data = JSON.parse(stored);
+                tasks = data.tasks || { todo: [], progress: [], done: [] };
+                taskIdCounter = data.taskIdCounter || 0;
+            }
+            renderAllColumns();
+        }
+
+        function saveTasks() {
+            const data = {
+                tasks: tasks,
+                taskIdCounter: taskIdCounter
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        }
+
+        function addTask() {
+            const input = document.getElementById('taskInput');
+            const text = input.value.trim();
+            
+            if (!text) {
+                return;
+            }
+
+            const task = {
+                id: taskIdCounter++,
+                text: text
+            };
+
+            tasks.todo.push(task);
+            input.value = '';
+            saveTasks();
+            renderAllColumns();
+        }
+
+        function deleteTask(taskId, column) {
+            if (confirm('Удалить эту задачу?')) {
+                tasks[column] = tasks[column].filter(task => task.id !== taskId);
+                saveTasks();
+                renderAllColumns();
+            }
+        }
+
+        function renderAllColumns() {
+            renderColumn('todo', 'todo-tasks');
+            renderColumn('progress', 'progress-tasks');
+            renderColumn('done', 'done-tasks');
+        }
+
+        function renderColumn(columnName, containerId) {
+            const container = document.getElementById(containerId);
+            container.innerHTML = '';
+
+            if (tasks[columnName].length === 0) {
+                container.innerHTML = '<div class="empty-column">Нет задач</div>';
+                return;
+            }
+
+            tasks[columnName].forEach(task => {
+                const card = document.createElement('div');
+                card.className = 'task-card';
+                card.draggable = true;
+                card.id = `task-${task.id}`;
+                card.ondragstart = dragStart;
+                card.ondragend = dragEnd;
+
+                card.innerHTML = `
+                    <div class="task-text">${task.text}</div>
+                    <div class="task-actions">
+                        <button onclick="deleteTask(${task.id}, '${columnName}')">Удалить</button>
+                    </div>
+                `;
+
+                container.appendChild(card);
+            });
+        }
+
+        function dragStart(event) {
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', event.target.id);
+            event.target.classList.add('dragging');
+        }
+
+        function dragEnd(event) {
+            event.target.classList.remove('dragging');
+        }
+
+        function allowDrop(event) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+            event.currentTarget.classList.add('drag-over');
+        }
+
+        function dragLeave(event) {
+            event.currentTarget.classList.remove('drag-over');
+        }
+
+        function drop(event) {
+            event.preventDefault();
+            event.currentTarget.classList.remove('drag-over');
+
+            const taskId = event.dataTransfer.getData('text/plain');
+            const taskElement = document.getElementById(taskId);
+            
+            if (!taskElement) {
+                return;
+            }
+
+            const taskIdNum = parseInt(taskId.replace('task-', ''));
+            const targetColumn = event.currentTarget.id.replace('-column', '');
+
+            let sourceColumn = null;
+            let task = null;
+
+            for (let col in tasks) {
+                const foundTask = tasks[col].find(t => t.id === taskIdNum);
+                if (foundTask) {
+                    sourceColumn = col;
+                    task = foundTask;
+                    break;
+                }
+            }
+
+            if (!task || sourceColumn === targetColumn) {
+                return;
+            }
+
+            tasks[sourceColumn] = tasks[sourceColumn].filter(t => t.id !== taskIdNum);
+            tasks[targetColumn].push(task);
+
+            saveTasks();
+            renderAllColumns();
+        }
+
+        window.onload = function() {
+            loadTasks();
+        };
+    </script>
+</body>
+</html>
+
